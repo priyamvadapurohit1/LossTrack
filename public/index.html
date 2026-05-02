@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LossTrack — Financial Hemorrhage Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0c0c0c; --surface: #141414; --surface2: #1c1c1c;
+  --border: rgba(255,255,255,0.06);
+  --red: #ff2d2d; --red-dim: rgba(255,45,45,0.12); --red-glow: rgba(255,45,45,0.06);
+  --amber: #f59e0b; --green: #22c55e; --text: #f5f5f5; --muted: #555; --muted2: #888;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+.ticker { background: var(--red); padding: 6px 0; overflow: hidden; }
+.ticker-inner { display: flex; gap: 60px; animation: ticker 30s linear infinite; white-space: nowrap; width: max-content; }
+@keyframes ticker { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+.ticker-item { font-family: 'DM Mono', monospace; font-size: 11px; color: #fff; letter-spacing: 1px; text-transform: uppercase; }
+
+.header {
+  padding: 20px 36px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(12,12,12,0.96); backdrop-filter: blur(12px);
+}
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-icon { width: 32px; height: 32px; background: var(--red); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.logo-text { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 2px; }
+.logo-sub { font-size: 10px; color: var(--muted2); letter-spacing: 2px; text-transform: uppercase; margin-top: -2px; }
+.header-right { display: flex; align-items: center; gap: 20px; }
+.live-badge { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--red); font-family: 'DM Mono', monospace; letter-spacing: 1px; }
+.live-dot { width: 6px; height: 6px; background: var(--red); border-radius: 50%; animation: pulseR 1s infinite; }
+@keyframes pulseR { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(255,45,45,0.4)} 50%{opacity:.6;box-shadow:0 0 0 4px rgba(255,45,45,0)} }
+.clock { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--muted2); }
+.api-status { font-family: 'DM Mono', monospace; font-size: 10px; padding: 4px 10px; border-radius: 20px; letter-spacing: 1px; }
+.api-status.ok { background: rgba(34,197,94,0.12); color: var(--green); }
+.api-status.err { background: var(--red-dim); color: var(--red); }
+
+.hero { padding: 48px 36px 36px; border-bottom: 1px solid var(--border); position: relative; overflow: hidden; }
+.hero::before { content:''; position:absolute; top:0;left:0;right:0;bottom:0; background:radial-gradient(ellipse at 20% 50%,rgba(255,45,45,0.05) 0%,transparent 60%); pointer-events:none; }
+.hero-label { font-size: 10px; letter-spacing: 4px; text-transform: uppercase; color: var(--muted2); margin-bottom: 12px; font-family: 'DM Mono', monospace; }
+.hero-loss { font-family: 'Bebas Neue', sans-serif; font-size: clamp(60px, 10vw, 108px); color: var(--red); line-height: 1; letter-spacing: -2px; }
+.hero-meta { display: flex; align-items: center; gap: 24px; margin-top: 16px; }
+.hero-period { font-size: 13px; color: var(--muted2); }
+.hero-change { display: flex; align-items: center; gap: 6px; font-family: 'DM Mono', monospace; font-size: 13px; color: var(--red); }
+
+.grid { padding: 28px 36px; }
+.metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+
+.metric { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; transition: border-color 0.2s; animation: fadeUp 0.4s ease both; }
+.metric:hover { border-color: rgba(255,45,45,0.2); }
+.metric.critical { border-color: rgba(255,45,45,0.3); }
+.metric.critical::before { content:''; display:block; height:2px; background:var(--red); margin:-20px -20px 16px; border-radius:12px 12px 0 0; }
+.metric:nth-child(1){animation-delay:.05s} .metric:nth-child(2){animation-delay:.1s} .metric:nth-child(3){animation-delay:.15s} .metric:nth-child(4){animation-delay:.2s}
+@keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+.metric-label { font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted2); margin-bottom: 10px; font-family: 'DM Mono', monospace; }
+.metric-value { font-family: 'Bebas Neue', sans-serif; font-size: 34px; line-height: 1; margin-bottom: 8px; }
+.metric-value.red{color:var(--red)} .metric-value.amber{color:var(--amber)} .metric-value.green{color:var(--green)} .metric-value.white{color:var(--text)}
+.metric-sub { font-size: 11px; color: var(--muted2); }
+.delta-red{color:var(--red);font-family:'DM Mono',monospace} .delta-green{color:var(--green);font-family:'DM Mono',monospace} .delta-amber{color:var(--amber);font-family:'DM Mono',monospace}
+
+.charts-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 24px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px; animation: fadeUp 0.4s ease 0.2s both; }
+.card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+.card-title { font-family: 'Bebas Neue', sans-serif; font-size: 16px; letter-spacing: 1.5px; }
+.card-sub { font-size: 10px; color: var(--muted2); margin-top: 2px; font-family: 'DM Mono', monospace; letter-spacing: 1px; text-transform: uppercase; }
+.badge { font-size: 10px; padding: 3px 10px; border-radius: 20px; font-family: 'DM Mono', monospace; }
+.badge-red{background:var(--red-dim);color:var(--red)} .badge-amber{background:rgba(245,158,11,0.12);color:var(--amber)} .badge-green{background:rgba(34,197,94,0.12);color:var(--green)}
+
+.loss-chart { display: flex; align-items: flex-end; gap: 4px; height: 120px; }
+.loss-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+.loss-bar { width: 100%; border-radius: 3px 3px 0 0; min-height: 4px; cursor: pointer; transition: opacity 0.2s; }
+.loss-bar:hover { opacity: 0.7; }
+.loss-bar.this-month { background: var(--red); }
+.loss-bar.normal { background: rgba(255,45,45,0.3); }
+
+.donut-wrap { display: flex; flex-direction: column; align-items: center; }
+.donut-legend { width: 100%; margin-top: 12px; }
+.donut-item { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+.donut-item:last-child { border-bottom: none; }
+.donut-dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; flex-shrink: 0; }
+.donut-name { flex: 1; color: var(--muted2); display: flex; align-items: center; }
+.donut-val { font-family: 'DM Mono', monospace; font-size: 11px; }
+
+.bottom-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+
+.loss-table { width: 100%; border-collapse: collapse; }
+.loss-table th { font-size: 9px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); font-family: 'DM Mono', monospace; padding: 0 0 12px; text-align: left; border-bottom: 1px solid var(--border); font-weight: 400; }
+.loss-table th:last-child { text-align: right; }
+.loss-table td { padding: 10px 0; font-size: 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.loss-table tr:last-child td { border-bottom: none; }
+.loss-table td:last-child { text-align: right; }
+.dept-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+.dept-loss { font-family: 'DM Mono', monospace; color: var(--red); font-size: 12px; }
+
+.burn-rate-num { font-family: 'Bebas Neue', sans-serif; font-size: 48px; color: var(--red); line-height: 1; margin-bottom: 4px; }
+.burn-label { font-size: 10px; color: var(--muted2); font-family: 'DM Mono', monospace; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 20px; }
+.runway-bar-wrap { margin-bottom: 14px; }
+.runway-label { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 6px; }
+.runway-label span:first-child { color: var(--muted2); }
+.runway-label span:last-child { font-family: 'DM Mono', monospace; }
+.runway-bar { height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; }
+.runway-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg,var(--red),var(--amber)); transition: width 0.8s ease; }
+
+.alert-item { display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); align-items: flex-start; }
+.alert-item:last-child { border-bottom: none; }
+.alert-icon { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; }
+.alert-icon.crit{background:var(--red-dim)} .alert-icon.warn{background:rgba(245,158,11,0.12)} .alert-icon.info{background:rgba(255,255,255,0.06)}
+.alert-body { flex: 1; }
+.alert-title { font-size: 12px; font-weight: 500; margin-bottom: 2px; }
+.alert-meta { font-size: 10px; color: var(--muted2); font-family: 'DM Mono', monospace; }
+.alert-amount { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--red); white-space: nowrap; }
+
+.footer-strip { border-top: 1px solid var(--border); padding: 16px 36px; display: flex; justify-content: space-between; align-items: center; }
+.footer-stat { text-align: center; }
+.footer-stat-val { font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--red); }
+.footer-stat-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; font-family: 'DM Mono', monospace; }
+.footer-divider { width: 1px; height: 32px; background: var(--border); }
+
+.add-alert-form { display: flex; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.form-input { flex: 1; min-width: 100px; padding: 8px 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 12px; font-family: 'DM Sans', sans-serif; outline: none; }
+.form-input:focus { border-color: var(--red); }
+.form-input::placeholder { color: var(--muted); }
+.btn-red { background: var(--red); color: #fff; border: none; border-radius: 8px; padding: 8px 16px; font-size: 12px; font-weight: 500; cursor: pointer; font-family: 'DM Sans', sans-serif; white-space: nowrap; }
+.btn-red:hover { background: #e02020; }
+</style>
+</head>
+<body>
+
+<div class="ticker">
+  <div class="ticker-inner" id="tickerInner">
+    <span class="ticker-item">⚠ LOADING LIVE DATA FROM SERVER...</span>
+  </div>
+</div>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">📉</div>
+    <div>
+      <div class="logo-text">LossTrack</div>
+      <div class="logo-sub">Financial Hemorrhage Monitor</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="api-status err" id="apiStatus">⬤ Connecting...</span>
+    <div class="live-badge"><div class="live-dot"></div> Live</div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<div class="hero">
+  <div class="hero-label">Total Loss — Year to Date (Live from Server)</div>
+  <div class="hero-loss" id="heroLoss">Loading...</div>
+  <div class="hero-meta">
+    <div class="hero-period" id="heroPeriod">Jan 1 – May 2, 2026</div>
+    <div class="hero-change" id="heroToday">▲ Fetching...</div>
+    <div style="font-size:12px;color:var(--muted2);font-family:'DM Mono',monospace" id="heroPerMin">—</div>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="metrics-row">
+    <div class="metric critical">
+      <div class="metric-label">Monthly Burn Rate</div>
+      <div class="metric-value red" id="mBurn">—</div>
+      <div class="metric-sub"><span class="delta-red" id="mBurnSub">Loading...</span></div>
+    </div>
+    <div class="metric critical">
+      <div class="metric-label">Cash Runway</div>
+      <div class="metric-value amber" id="mRunway">—</div>
+      <div class="metric-sub"><span class="delta-red">Months remaining</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Loss vs Budget</div>
+      <div class="metric-value red" id="mOverrun">—</div>
+      <div class="metric-sub"><span class="delta-red" id="mOverrunSub">over budget</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Projected Annual Loss</div>
+      <div class="metric-value red" id="mProjected">—</div>
+      <div class="metric-sub"><span class="delta-red">Full year estimate</span></div>
+    </div>
+  </div>
+
+  <div class="charts-row">
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title">Monthly Loss Trend</div><div class="card-sub">Server Data</div></div>
+        <span class="badge badge-red">▲ Accelerating</span>
+      </div>
+      <div class="loss-chart" id="lossChart"></div>
+      <div id="chartLabels" style="display:flex;gap:4px;margin-top:6px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title">Loss by Department</div><div class="card-sub">Live API</div></div>
+      </div>
+      <div class="donut-wrap">
+        <svg id="donutSvg" width="140" height="140" viewBox="0 0 140 140">
+          <circle cx="70" cy="70" r="54" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="20"/>
+        </svg>
+        <div class="donut-legend" id="donutLegend"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-row">
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title">Department Losses</div><div class="card-sub">MTD from API</div></div>
+        <span class="badge badge-red" id="deptCount">—</span>
+      </div>
+      <table class="loss-table">
+        <thead><tr><th>Department</th><th>Loss</th><th>Status</th></tr></thead>
+        <tbody id="deptTable"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title">Cash Burn Analysis</div><div class="card-sub">vs Reserves</div></div>
+        <span class="badge badge-amber">⚠ Critical</span>
+      </div>
+      <div class="burn-rate-num" id="burnBig">—</div>
+      <div class="burn-label">Monthly Burn Rate</div>
+      <div class="runway-bar-wrap">
+        <div class="runway-label"><span>Cash Reserves Used</span><span id="rl1" style="color:var(--amber)">—</span></div>
+        <div class="runway-bar"><div class="runway-fill" id="rf1" style="width:0%"></div></div>
+      </div>
+      <div class="runway-bar-wrap">
+        <div class="runway-label"><span>Budget Overrun</span><span id="rl2" style="color:var(--red)">—</span></div>
+        <div class="runway-bar"><div class="runway-fill" id="rf2" style="width:0%"></div></div>
+      </div>
+      <div class="runway-bar-wrap">
+        <div class="runway-label"><span>Runway Remaining</span><span id="rl3" style="color:var(--red)">—</span></div>
+        <div class="runway-bar"><div class="runway-fill" id="rf3" style="width:0%;background:var(--red)"></div></div>
+      </div>
+      <div id="depletionWarning" style="margin-top:16px;padding:12px;background:rgba(255,45,45,0.06);border:1px solid rgba(255,45,45,0.15);border-radius:8px;display:none">
+        <div style="font-size:11px;color:var(--red);font-family:'DM Mono',monospace">⚠ AT CURRENT BURN RATE</div>
+        <div style="font-size:12px;color:var(--muted2);margin-top:4px" id="depletionText"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title">Loss Alerts</div><div class="card-sub">Live Feed</div></div>
+        <span class="badge badge-red" id="alertCount">—</span>
+      </div>
+      <div id="alertsFeed"></div>
+      <div class="add-alert-form">
+        <input class="form-input" id="alertTitle" placeholder="Alert title...">
+        <input class="form-input" id="alertDept" placeholder="Dept..." style="max-width:90px">
+        <input class="form-input" id="alertAmt" placeholder="$" type="number" style="max-width:80px">
+        <button class="btn-red" onclick="postAlert()">+ Alert</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-strip">
+    <div class="footer-stat"><div class="footer-stat-val" id="fPerMin">—</div><div class="footer-stat-label">Lost per minute</div></div>
+    <div class="footer-divider"></div>
+    <div class="footer-stat"><div class="footer-stat-val" id="fPerHour">—</div><div class="footer-stat-label">Lost per hour</div></div>
+    <div class="footer-divider"></div>
+    <div class="footer-stat"><div class="footer-stat-val" id="fToday">—</div><div class="footer-stat-label">Lost today</div></div>
+    <div class="footer-divider"></div>
+    <div class="footer-stat"><div class="footer-stat-val" id="fProjected">—</div><div class="footer-stat-label">Projected annual</div></div>
+    <div class="footer-divider"></div>
+    <div class="footer-stat"><div class="footer-stat-val amber" id="fRunway" style="color:var(--amber)">—</div><div class="footer-stat-label">Runway left</div></div>
+  </div>
+</div>
+
+<script>
+  const API = 'http://localhost:3000/api';
+  let connected = false;
+
+  // FORMAT HELPERS
+  const fmt = n => '$' + Math.round(n).toLocaleString();
+  const fmtK = n => n >= 1000000 ? '$' + (n/1000000).toFixed(1) + 'M' : '$' + Math.round(n/1000) + 'K';
+
+  // CLOCK
+  setInterval(() => {
+    document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-US', { hour12: false });
+  }, 1000);
+
+  // SET CONNECTION STATUS
+  function setStatus(ok) {
+    const el = document.getElementById('apiStatus');
+    el.textContent = ok ? '⬤ API Connected' : '⬤ API Offline';
+    el.className = 'api-status ' + (ok ? 'ok' : 'err');
+    connected = ok;
+  }
+
+  // LOAD SUMMARY
+  async function loadSummary() {
+    try {
+      const r = await fetch(API + '/summary');
+      const d = await r.json();
+      setStatus(true);
+
+      document.getElementById('heroLoss').textContent = fmt(d.totalLossYTD);
+      document.getElementById('heroToday').textContent = '▲ ' + fmt(d.lossToday) + ' lost today';
+      document.getElementById('heroPerMin').textContent = '+' + fmt(d.lossPerMinute) + '/min';
+      document.getElementById('mBurn').textContent = fmtK(d.burnRateMonthly);
+      document.getElementById('mRunway').textContent = d.runwayMonths + ' mo';
+      document.getElementById('mOverrun').textContent = d.budgetOverrunPct + '%';
+      document.getElementById('mOverrunSub').textContent = '+' + (d.budgetOverrunPct - 100) + '% over budget';
+      document.getElementById('mProjected').textContent = fmtK(d.projectedAnnual);
+      document.getElementById('burnBig').textContent = fmtK(d.burnRateMonthly);
+      document.getElementById('fPerMin').textContent = fmt(d.lossPerMinute);
+      document.getElementById('fPerHour').textContent = fmt(d.lossPerHour);
+      document.getElementById('fToday').textContent = fmtK(d.lossToday);
+      document.getElementById('fProjected').textContent = fmtK(d.projectedAnnual);
+      document.getElementById('fRunway').textContent = d.runwayMonths + ' mo';
+
+      // Runway bars
+      document.getElementById('rl1').textContent = d.cashUsedPct + '%';
+      document.getElementById('rf1').style.width = Math.min(d.cashUsedPct, 100) + '%';
+      document.getElementById('rl2').textContent = d.budgetOverrunPct + '%';
+      document.getElementById('rf2').style.width = '100%';
+      document.getElementById('rl3').textContent = d.runwayMonths + ' months';
+      document.getElementById('rf3').style.width = Math.min((d.runwayMonths / 24) * 100, 100) + '%';
+
+      // Depletion warning
+      const months = d.runwayMonths;
+      const depDate = new Date(); depDate.setMonth(depDate.getMonth() + Math.round(months));
+      document.getElementById('depletionText').innerHTML = `Cash reserves depleted by <strong style="color:var(--text)">${depDate.toLocaleDateString('en-US',{month:'long',year:'numeric'})}</strong> without intervention`;
+      document.getElementById('depletionWarning').style.display = 'block';
+
+      // Ticker
+      const items = [
+        `⚠ TOTAL LOSS YTD: ${fmt(d.totalLossYTD)}`,
+        `⚠ BURN RATE: ${fmtK(d.burnRateMonthly)}/MONTH`,
+        `⚠ RUNWAY: ${d.runwayMonths} MONTHS`,
+        `⚠ BUDGET OVERRUN: ${d.budgetOverrunPct}%`,
+        `⚠ PROJECTED ANNUAL LOSS: ${fmtK(d.projectedAnnual)}`,
+        `⚠ LOSS TODAY: ${fmt(d.lossToday)}`,
+      ];
+      const doubled = [...items, ...items].map(t => `<span class="ticker-item">${t}</span>`).join('');
+      document.getElementById('tickerInner').innerHTML = doubled;
+
+    } catch (e) { setStatus(false); }
+  }
+
+  // LIVE TICK (poll every second)
+  async function pollLive() {
+    try {
+      const r = await fetch(API + '/live');
+      const d = await r.json();
+      document.getElementById('heroLoss').textContent = fmt(d.totalLoss);
+    } catch (e) {}
+  }
+
+  // LOAD MONTHLY CHART
+  async function loadMonthly() {
+    try {
+      const r = await fetch(API + '/monthly');
+      const data = await r.json();
+      const max = Math.max(...data.map(d => d.loss));
+      document.getElementById('lossChart').innerHTML = data.map((d, i) => `
+        <div class="loss-bar-wrap">
+          <div class="loss-bar ${i === data.length - 1 ? 'this-month' : 'normal'}"
+               style="height:${(d.loss/max)*100}%" title="${d.month}: ${fmt(d.loss)}"></div>
+        </div>`).join('');
+      document.getElementById('chartLabels').innerHTML = data.map(d =>
+        `<div style="flex:1;text-align:center;font-size:9px;color:var(--muted);font-family:'DM Mono',monospace">${d.month.split(' ')[0]}</div>`).join('');
+    } catch (e) {}
+  }
+
+  // LOAD DEPARTMENTS
+  async function loadDepts() {
+    try {
+      const r = await fetch(API + '/departments');
+      const data = await r.json();
+      document.getElementById('deptCount').textContent = data.length + ' Depts';
+
+      // Table
+      document.getElementById('deptTable').innerHTML = data.map(d => `
+        <tr>
+          <td><span class="dept-dot" style="background:${d.color}"></span>${d.name}</td>
+          <td><span class="dept-loss">${fmtK(d.loss > 0 ? d.loss : d.spent * 0.1)}</span></td>
+          <td><span class="${d.trend === 'up' ? 'delta-red' : 'delta-green'}">${d.trend === 'up' ? '▲' : '▼'} ${Math.abs(d.overrunPct)}%</span></td>
+        </tr>`).join('');
+
+      // Donut
+      const total = data.reduce((s, d) => s + d.spent, 0);
+      const circ = 2 * Math.PI * 54;
+      let offset = 0;
+      const top4 = data.slice(0, 4);
+      const svg = document.getElementById('donutSvg');
+      const existing = svg.querySelectorAll('.donut-arc');
+      existing.forEach(e => e.remove());
+      top4.forEach(d => {
+        const pct = d.spent / total;
+        const dash = pct * circ;
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', 70); circle.setAttribute('cy', 70); circle.setAttribute('r', 54);
+        circle.setAttribute('fill', 'none'); circle.setAttribute('stroke', d.color);
+        circle.setAttribute('stroke-width', 20);
+        circle.setAttribute('stroke-dasharray', `${dash} ${circ - dash}`);
+        circle.setAttribute('stroke-dashoffset', -offset);
+        circle.classList.add('donut-arc');
+        svg.appendChild(circle);
+        offset += dash;
+      });
+
+      // Donut legend
+      document.getElementById('donutLegend').innerHTML = top4.map(d => `
+        <div class="donut-item">
+          <span class="donut-name"><span class="donut-dot" style="background:${d.color}"></span>${d.name}</span>
+          <span class="donut-val">${fmtK(d.spent)}</span>
+        </div>`).join('');
+    } catch (e) {}
+  }
+
+  // LOAD ALERTS
+  async function loadAlerts() {
+    try {
+      const r = await fetch(API + '/alerts');
+      const data = await r.json();
+      const crits = data.filter(a => a.level === 'critical').length;
+      document.getElementById('alertCount').textContent = crits + ' Critical';
+      document.getElementById('alertsFeed').innerHTML = data.slice(0, 5).map(a => `
+        <div class="alert-item">
+          <div class="alert-icon ${a.level === 'critical' ? 'crit' : a.level === 'warning' ? 'warn' : 'info'}">
+            ${a.level === 'critical' ? '🔴' : a.level === 'warning' ? '🟡' : '⚪'}
+          </div>
+          <div class="alert-body">
+            <div class="alert-title">${a.title}</div>
+            <div class="alert-meta">${a.timeAgo} · ${a.dept}</div>
+          </div>
+          <div class="alert-amount" style="${a.amount ? '' : 'color:var(--muted2)'}">
+            ${a.amount ? '-' + fmt(a.amount) : 'Info'}
+          </div>
+        </div>`).join('');
+    } catch (e) {}
+  }
+
+  // POST ALERT
+  async function postAlert() {
+    const title = document.getElementById('alertTitle').value.trim();
+    const dept = document.getElementById('alertDept').value.trim();
+    const amount = document.getElementById('alertAmt').value;
+    if (!title || !dept) { alert('Please enter a title and department'); return; }
+    try {
+      await fetch(API + '/alerts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, dept, amount: Number(amount), level: 'warning' })
+      });
+      document.getElementById('alertTitle').value = '';
+      document.getElementById('alertDept').value = '';
+      document.getElementById('alertAmt').value = '';
+      loadAlerts();
+    } catch (e) { alert('Could not connect to server'); }
+  }
+
+  // INIT + POLLING
+  async function init() {
+    await Promise.all([loadSummary(), loadMonthly(), loadDepts(), loadAlerts()]);
+    setInterval(pollLive, 1000);          // live counter
+    setInterval(loadSummary, 10000);      // summary every 10s
+    setInterval(loadAlerts, 15000);       // alerts every 15s
+    setInterval(loadDepts, 30000);        // depts every 30s
+  }
+
+  init();
+</script>
+</body>
+</html>
