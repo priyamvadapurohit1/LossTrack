@@ -1,37 +1,37 @@
-# LossTrack — Financial Hemorrhage Dashboard
+Set-Content README.md "# LossTrack
 
-A full-stack financial loss tracking dashboard with a live Node.js backend and real-time frontend.
+Every second your company bleeds money. LossTrack makes that impossible to ignore.
 
-## Stack
-- **Backend**: Node.js + Express REST API
-- **Frontend**: Vanilla HTML/CSS/JS (served statically by Express)
-- **Data**: In-memory store with live loss simulation
+A full-stack financial dashboard that tracks losses in real time — down to the dollar, per second, live from a Node.js backend.
 
-## API Endpoints
+## The problem it solves
+Most finance dashboards show you last month. LossTrack shows you right now. Watch the counter tick up. See exactly which department is hemorrhaging cash. Know your runway before it is too late.
 
-| Method | Route | Description |
-|--------|-------|-------------|
-| GET | `/api/summary` | Top-level KPIs — burn rate, runway, YTD loss |
-| GET | `/api/departments` | All department spend vs budget |
-| GET | `/api/monthly` | Monthly loss trend (17 months) |
-| GET | `/api/alerts` | Recent loss alerts feed |
-| POST | `/api/alerts` | Add a new alert |
-| PATCH | `/api/departments/:id` | Update a department spend |
-| GET | `/api/live` | Real-time loss tick (poll every second) |
+## What makes it different
+- Loss counter updates every single second from the server
+- 7 live REST API endpoints powering every number on screen
+- Add loss alerts in real time directly from the dashboard
+- Burn rate, runway, and depletion date calculated on the backend
+- Department breakdown with live spend vs budget tracking
 
-## How to run
+## Tech stack
+- Backend: Node.js and Express
+- Frontend: HTML, CSS, JavaScript
+- Architecture: REST API with real-time polling
 
-```bash
+## Run it
 npm install
 npm start
-```
+Open http://localhost:3000
 
-Then open http://localhost:3000 in your browser.
+## API
+GET /api/live — loss counter ticking every second
+GET /api/summary — burn rate, runway, YTD loss
+GET /api/departments — spend vs budget per team
+GET /api/alerts — live alert feed
+POST /api/alerts — push new alerts from the UI
+PATCH /api/departments/:id — update department spend"
 
-## Features
-- Live loss counter ticking up every second from the server
-- Real-time API polling — summary every 10s, alerts every 15s
-- POST new alerts directly from the dashboard UI
-- Department breakdown with donut chart and trend indicators
-- Cash runway analysis with depletion date warning
-- Emergency ticker bar with live server stats
+git add README.md
+git commit -m "High impact README"
+git push origin main
